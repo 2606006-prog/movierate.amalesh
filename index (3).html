@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tamil Movie Rating and Genre Popularity Dashboard</title>
+<meta name="claude:search" content="A Tamil movie analytics dashboard covering films from 1987 to 2026. Filter by genre and release year to compare genre popularity, average ratings, rating spread and top rated movies. Cinema themed bar charts and tables.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f2f8;--card:#ffffff;--ink:#231b3a;--mute:#625b78;--line:#d9d5e6;--a:#6a3fc4;--b:#c98a00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#171226;--card:#221b36;--ink:#f1edfc;--mute:#aca4c6;--line:#3a3154;--a:#a98bf5;--b:#ffc53d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#171226;--card:#221b36;--ink:#f1edfc;--mute:#aca4c6;--line:#3a3154;--a:#a98bf5;--b:#ffc53d}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px}
+h1,h2,.num{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.1;margin:0 0 12px;border-bottom:8px dotted var(--b);padding-bottom:16px}
+h2{font-size:1.2rem;margin:0 0 12px}
+section{background:var(--card);border-radius:12px;padding:16px;margin-top:16px;min-width:0}
+.filters,.stats{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 14px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--a);border-color:var(--a);color:var(--card)}
+.num{display:block;font-size:2rem;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 16px}
+.row{display:grid;grid-template-columns:76px 1fr 52px;gap:8px;align-items:center;margin:8px 0}
+.bar{height:18px;background:var(--a);border-radius:3px}
+.gold .bar{background:var(--b)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+p{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Tamil Movie Rating and Genre Popularity Dashboard</h1>
+<div class="filters" id="genres"></div>
+<p class="filters"><label>From <select id="from"></select></label><label>To <select id="to"></select></label></p>
+<p id="empty" hidden>No movies match. Turn on a genre or widen the years.</p>
+<div id="out">
+<section class="stats" id="stats"></section>
+<div class="grid">
+<section><h2>Genre popularity (votes, thousands)</h2><div id="pop"></div></section>
+<section class="gold"><h2>Average rating (out of 10)</h2><div id="avg"></div></section>
+</div>
+<section><h2>Rating spread (number of movies)</h2><div id="spread"></div></section>
+<section><h2>Top 5 rated movies</h2><div class="scroll"><table><thead><tr><th>Movie</th><th>Year</th><th>Genre</th><th>Rating</th></tr></thead><tbody id="top"></tbody></table></div></section>
+</div>
+<p>2026 ratings and votes are from IMDb lists seen in December 2026. Older values are approximate. Genres are simplified to one per film.</p>
+</main>
+<script>
+const M=[["Nayakan",1987,"Crime",8.6,27],["Anbe Sivam",2003,"Comedy",8.6,30],["Ghilli",2004,"Action",8.1,20],["Enthiran",2010,"Sci-Fi",7.1,100],["Indru Netru Naalai",2015,"Sci-Fi",8.0,18],["Vikram Vedha",2017,"Thriller",8.2,55],["Ratsasan",2018,"Thriller",8.3,60],["96",2018,"Romance",8.5,40],["Pariyerum Perumal",2018,"Drama",8.6,22],["Asuran",2019,"Drama",8.4,35],["Kaithi",2019,"Action",8.4,48],["Soorarai Pottru",2020,"Drama",8.6,125],["Jai Bhim",2021,"Drama",8.6,220],["Maanaadu",2021,"Sci-Fi",8.1,25],["Vikram",2022,"Action",8.3,75],["Love Today",2022,"Romance",8.0,28],["Jailer",2023,"Action",7.1,60],["Maharaja",2024,"Thriller",8.3,88],["Amaran",2024,"Action",8.1,40],["Meiyazhagan",2024,"Drama",8.3,25],["Dragon",2025,"Comedy",7.8,25],["Tourist Family",2025,"Comedy",8.2,30],["Baththa",2026,"Drama",8.5,17],["Scene",2026,"Action",7.8,11],["Jailer 2",2026,"Action",7.6,24],["Mandaadi",2026,"Drama",7.9,13],["Dorothy",2026,"Drama",7.6,7.1],["With Love",2026,"Romance",7.7,3.4],["Parasakthi",2026,"Drama",6.5,8.6],["Jana Nayagan",2026,"Action",5.1,7.6]];
+const $=id=>document.getElementById(id);
+const G=[...new Set(M.map(m=>m[2]))].sort(), on=new Set(G);
+const Y=[...new Set(M.map(m=>m[1]))].sort();
+for(const s of ["from","to"]) $(s).innerHTML=Y.map(y=>`<option>${y}</option>`).join("");
+$("to").value=Y.at(-1);
+for(const g of G){
+  const b=document.createElement("button");
+  b.textContent=g; b.setAttribute("aria-pressed","true");
+  b.onclick=()=>{on.has(g)?on.delete(g):on.add(g);b.setAttribute("aria-pressed",on.has(g));draw()};
+  $("genres").append(b);
+}
+$("from").onchange=$("to").onchange=draw;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+function bars(id,rows,max,fmt){
+  $(id).innerHTML=rows.map(([n,v])=>`<div class="row"><span>${n}</span><div><div class="bar" style="width:${max?v/max*100:0}%"></div></div><span>${fmt(v)}</span></div>`).join("");
+}
+function draw(){
+  const v=M.filter(m=>on.has(m[2])&&m[1]>=+$("from").value&&m[1]<=+$("to").value);
+  $("empty").hidden=v.length>0; $("out").hidden=!v.length;
+  if(!v.length) return;
+  $("stats").innerHTML=[[v.length,"Movies"],[(sum(v.map(m=>m[3]))/v.length).toFixed(2),"Average rating"],[sum(v.map(m=>m[4])).toLocaleString(),"Total votes (thousands)"]].map(([n,l])=>`<div><span class="num">${n}</span>${l}</div>`).join("");
+  const by=G.map(g=>[g,v.filter(m=>m[2]===g)]).filter(x=>x[1].length);
+  const pop=by.map(([g,a])=>[g,sum(a.map(m=>m[4]))]).sort((a,b)=>b[1]-a[1]);
+  bars("pop",pop,pop[0][1],n=>n.toLocaleString());
+  bars("avg",by.map(([g,a])=>[g,sum(a.map(m=>m[3]))/a.length]).sort((a,b)=>b[1]-a[1]),10,n=>n.toFixed(2));
+  const sp=[["Below 7",0,7],["7.0–7.9",7,8],["8.0–8.4",8,8.5],["8.5–8.9",8.5,9],["9.0+",9,11]].map(([n,l,h])=>[n,v.filter(m=>m[3]>=l&&m[3]<h).length]);
+  bars("spread",sp,Math.max(...sp.map(x=>x[1])),n=>n);
+  $("top").innerHTML=[...v].sort((a,b)=>b[3]-a[3]).slice(0,5).map(m=>`<tr><td>${m[0]}</td><td>${m[1]}</td><td>${m[2]}</td><td>${m[3].toFixed(1)}</td></tr>`).join("");
+}
+draw();
+</script>
+</body>
+</html>
